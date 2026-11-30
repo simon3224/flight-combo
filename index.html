@@ -51,6 +51,10 @@ input[type=date],select{width:100%;font:16px "Noto Sans TC",sans-serif;padding:1
 .step output{min-width:2ch;text-align:center;font:600 22px "Barlow Condensed",sans-serif}
 .chk{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--ink);margin-top:8px}
 .chk input{width:20px;height:20px}
+.times{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+.tw{display:flex;align-items:center;gap:6px}
+.tw select{padding:10px 6px}
+.tw span{color:var(--mut)}
 .go{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;justify-content:space-between}
 .go small{color:var(--mut);font-size:14px}
 .btn{font:700 17px "Noto Sans TC",sans-serif;border:0;border-radius:12px;padding:0 26px;min-height:50px;background:var(--acc);color:#fff;cursor:pointer}
@@ -129,6 +133,10 @@ td.n{text-align:right;white-space:nowrap}
           <div><span class="lab">抵達機場</span><div class="chips" data-k="outTo"></div></div>
         </div>
         <div><label for="d1">出發日期</label><input type="date" id="d1"></div>
+        <div class="times">
+          <div><span class="lab">去程出發時間</span><div class="tw"><select id="oDf" aria-label="去程最早出發"></select><span>–</span><select id="oDt" aria-label="去程最晚出發"></select></div></div>
+          <div><span class="lab">去程抵達時間</span><div class="tw"><select id="oAf" aria-label="去程最早抵達"></select><span>–</span><select id="oAt" aria-label="去程最晚抵達"></select></div></div>
+        </div>
       </fieldset>
       <fieldset><legend>回程 <button type="button" class="ghost" id="swap">設為去程反向</button></legend>
         <div class="route">
@@ -137,6 +145,10 @@ td.n{text-align:right;white-space:nowrap}
           <div><span class="lab">抵達機場</span><div class="chips" data-k="retTo"></div></div>
         </div>
         <div><label for="d2">回程日期</label><input type="date" id="d2"></div>
+        <div class="times">
+          <div><span class="lab">回程出發時間</span><div class="tw"><select id="rDf" aria-label="回程最早出發"></select><span>–</span><select id="rDt" aria-label="回程最晚出發"></select></div></div>
+          <div><span class="lab">回程抵達時間</span><div class="tw"><select id="rAf" aria-label="回程最早抵達"></select><span>–</span><select id="rAt" aria-label="回程最晚抵達"></select></div></div>
+        </div>
       </fieldset>
     </div>
     <div class="opts">
@@ -166,7 +178,7 @@ td.n{text-align:right;white-space:nowrap}
 </div></section>
 <section class="band" style="padding-top:0"><div class="wrap">
   <h2>到其他網站核對</h2>
-  <p class="sub">每段單程都附上 Google Flights 與 Skyscanner 的查詢連結，方便對照航空公司官網價。</p>
+  <p class="sub">每段單程都附上 Trip.com、Google Flights 與 Skyscanner 的查詢連結，方便對照航空公司官網價。</p>
   <div class="links" id="links"></div>
   <p class="note" style="margin-top:20px">票價來自 Kiwi.com，價格含你選擇的行李件數，實際以訂票頁面為準。兩張單程分開訂時，前一段延誤不會保障後一段。</p>
 </div></section>
@@ -180,7 +192,8 @@ const $=s=>document.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const iso=d=>d.toISOString().slice(0,10);
 const plus=n=>{const d=new Date();d.setDate(d.getDate()+n);return iso(d)};
-const DEF={outFrom:["TPE"],outTo:["KIX"],retFrom:["KIX"],retTo:["TPE","KHH"],d1:plus(21),d2:plus(25),bags:1,cabin:false,stops:1,adults:1,children:0,flex:0,cur:"TWD"};
+const DEF={outFrom:["TPE"],outTo:["KIX"],retFrom:["KIX"],retTo:["TPE","KHH"],d1:plus(21),d2:plus(25),bags:1,cabin:false,stops:1,adults:1,children:0,flex:0,cur:"TWD",oDf:null,oDt:null,oAf:null,oAt:null,rDf:null,rDt:null,rAf:null,rAt:null};
+const TW=["oDf","oDt","oAf","oAt","rDf","rDt","rAf","rAt"];
 let S;
 try{S=Object.assign({},DEF,JSON.parse(localStorage.getItem("flightCombo")||"{}"))}catch(e){S={...DEF}}
 if(S.d1<iso(new Date()))S.d1=DEF.d1;if(S.d2<S.d1)S.d2=DEF.d2;
@@ -222,6 +235,11 @@ $("#d2").onchange=e=>{S.d2=e.target.value;refresh()};
 $("#flex").onchange=e=>{S.flex=+e.target.value;refresh()};
 $("#cur").onchange=e=>{S.cur=e.target.value;refresh()};
 $("#cabin").onchange=e=>{S.cabin=e.target.checked;refresh()};
+const hh=h=>String(h).padStart(2,"0")+":00";
+for(const id of TW){const el=$("#"+id),late=id.endsWith("t");
+  el.innerHTML='<option value="">不限</option>'+Array.from({length:23},(_,i)=>late?i+1:i).map(h=>`<option value="${h}">${hh(h)}</option>`).join("");
+  el.onchange=()=>{S[id]=el.value===""?null:+el.value;const a=id.slice(0,2)+"f",b=id.slice(0,2)+"t";
+    if(S[a]!=null&&S[b]!=null&&S[a]>=S[b]){if(id===a)S[b]=null;else S[a]=null}refresh()}}
 
 function jobs(){
   const J=[];
@@ -233,6 +251,7 @@ function jobs(){
 function refresh(){
   chips();
   $("#d1").value=S.d1;$("#d2").value=S.d2;$("#d1").min=iso(new Date());$("#d2").min=S.d1;
+  for(const id of TW)$("#"+id).value=S[id]??"";
   $("#flex").value=S.flex;$("#cur").value=S.cur;$("#cabin").checked=S.cabin;
   document.querySelectorAll(".seg").forEach(g=>g.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.v===S[g.dataset.k])));
   $("#o-adults").textContent=S.adults;$("#o-children").textContent=S.children;
@@ -246,6 +265,8 @@ function input(j){
   const x={flyFrom:j.from,flyTo:j.to,departureDate:dmy(j.kind==="ret"?S.d2:S.d1),departureDateFlexDays:S.flex,adults:S.adults,children:S.children,currency:S.cur,sort:"price",adults_hold_bags:hb,adults_hand_bags:cb};
   if(S.children){x.children_hold_bags=Array(S.children).fill(S.bags);x.children_hand_bags=Array(S.children).fill(S.cabin?1:0)}
   if(S.stops<9)x.max_sector_stopovers=S.stops;
+  const W=(pre,p)=>{const o={},m={Df:"dtime_from",Dt:"dtime_to",Af:"atime_from",At:"atime_to"};for(const k in m)if(S[p+k]!=null)o[pre+m[k]]=Math.min(23,S[p+k]);return o};
+  Object.assign(x,W("",j.kind==="ret"?"r":"o"));if(j.kind==="rt")Object.assign(x,W("ret_","r"));
   if(j.kind==="rt"){x.returnDate=dmy(S.d2);x.returnDateFlexDays=S.flex}
   return x;
 }
@@ -262,7 +283,10 @@ function norm(p,kind){
 const ms=s=>{const t=Date.parse(s);return isNaN(t)?null:t};
 function combine(R){
   const by=k=>R.filter(r=>r.kind===k).sort((a,b)=>a.price-b.price);
-  const outs=by("out").slice(0,8),rets=by("ret").slice(0,8),rts=by("rt").slice(0,8),C=[];
+  const mn=s=>{const m=String(s||"").match(/[T ](\d\d):(\d\d)/);return m?+m[1]*60+ +m[2]:null};
+  const ck=(v,f,t)=>v==null||((f==null||v>=f*60)&&(t==null||v<=t*60));
+  const win=(L,p)=>!!L&&ck(mn(L.dep),S[p+"Df"],S[p+"Dt"])&&ck(mn(L.arr),S[p+"Af"],S[p+"At"]);
+  const outs=by("out").filter(r=>win(r.out,"o")).slice(0,8),rets=by("ret").filter(r=>win(r.out,"r")).slice(0,8),rts=by("rt").filter(r=>win(r.out,"o")&&win(r.ret,"r")).slice(0,8),C=[];
   for(const o of outs)for(const r of rets){const a=ms(o.out?.arr),d=ms(r.out?.dep);if(a&&d&&d<a+3*36e5)continue;
     C.push({type:"two",price:o.price+r.price,out:o.out,ret:r.out,urls:[o.url,r.url],bag:o.bag})}
   for(const t of rts)C.push({type:"rt",price:t.price,out:t.out,ret:t.ret,urls:[t.url],bag:t.bag});
@@ -288,7 +312,7 @@ function bagTxt(b){
 }
 function render(res,sample){
   const {C,rtMin}=res,cur=S.cur,pax=S.adults+S.children;
-  if(!C.length){$("#best").innerHTML=`<div class="empty">這組條件找不到航班。試試放寬轉機次數、加上日期彈性，或多選幾個機場。</div>`;$("#cmp").innerHTML="";return}
+  if(!C.length){$("#best").innerHTML=`<div class="empty">這組條件找不到航班。試試放寬時段或轉機次數、加上日期彈性，或多選幾個機場。</div>`;$("#cmp").innerHTML="";return}
   const b=C[0],save=b.type==="two"&&rtMin!=null&&rtMin>b.price?rtMin-b.price:0;
   const btn=b.type==="rt"?(b.urls[0]?`<a href="${esc(b.urls[0])}" target="_blank" rel="noopener">前往 Kiwi.com 訂來回票</a>`:"")
     :[["訂去程",b.urls[0]],["訂回程",b.urls[1]]].filter(x=>x[1]).map(([t,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${t}</a>`).join("");
@@ -312,6 +336,7 @@ function links(){
   for(const o of S.outFrom)for(const d of S.outTo)L.push(["去程",o,d,S.d1]);
   for(const o of S.retFrom)for(const d of S.retTo)L.push(["回程",o,d,S.d2]);
   $("#links").innerHTML=L.map(([k,o,d,dt])=>`<div class="lk"><div><span class="sm">${k} ${dt.slice(5).replace("-","/")}</span><br><b class="rt-l">${o} → ${d}</b></div><div style="text-align:right">
+    <a href="https://www.trip.com/flights/showfarefirst?dcity=${o.toLowerCase()}&acity=${d.toLowerCase()}&ddate=${dt}&triptype=ow&class=y&quantity=${S.adults}&locale=zh-TW&curr=${S.cur}" target="_blank" rel="noopener">Trip.com</a><br>
     <a href="https://www.google.com/travel/flights?q=${encodeURIComponent(`Flights from ${o} to ${d} on ${dt} one way ${S.adults} adults`)}" target="_blank" rel="noopener">Google Flights</a><br>
     <a href="https://www.skyscanner.com.tw/transport/flights/${o.toLowerCase()}/${d.toLowerCase()}/${ymd(dt)}/?adultsv2=${S.adults}&rtn=0" target="_blank" rel="noopener">Skyscanner</a></div></div>`).join("");
 }
