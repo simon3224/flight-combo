@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>機票組合查詢</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday travel tool, precise like an airline counter
+   IDEA a boarding pass: the cheapest combination is printed as the ticket itself
+   PICTURE large boarding pass with both legs, IATA codes and total fare, stub with per-person price
+   COLOUR cobalt sky band, white ticket, coral accent for the price; night = same on deep ink
+   TYPE Barlow Condensed for codes/fares + Noto Sans TC for text
+   LAYOUT laptop: form panel in cobalt band, ticket full width under it, comparison table below; phone: stacked */
+:root{color-scheme:light dark;--bg:light-dark(#f4f6fb,#0b1020);--ink:light-dark(#111522,#eef1f8);--mut:light-dark(#5a6275,#9aa3b8);--sky:light-dark(#1f4fd6,#142a6e);--card:light-dark(#ffffff,#151c30);--line:light-dark(#dfe3ec,#2a3350);--acc:#ff5a36;--ok:light-dark(#0f7b4f,#43c48a);--soft:light-dark(#eef2fd,#1b2440)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--sky);color:#fff}
+.head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px;margin-bottom:20px}
+h1{font-size:clamp(32px,4.5vw,46px);line-height:1.05;letter-spacing:-.02em;margin:0;text-wrap:balance}
+.head p{margin:6px 0 0;opacity:.88;max-width:56ch}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:99px;background:rgba(255,255,255,.14);font-size:14px}
+.pill i{width:9px;height:9px;border-radius:50%;background:#ffd23f;flex:none}
+.pill.on i{background:#52e3a0}.pill.off i{background:#ff8a70}
+form{background:var(--card);color:var(--ink);border-radius:18px;padding:clamp(16px,2.4vw,26px);display:grid;gap:18px;box-shadow:0 18px 40px -24px rgba(0,0,0,.5)}
+.legs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+fieldset{border:1px solid var(--line);border-radius:14px;padding:14px 16px 16px;margin:0;display:grid;gap:12px}
+legend{font-weight:700;padding:0 6px}
+.route{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:end}
+.arrow{padding-bottom:12px;color:var(--mut);font-size:20px}
+label,.lab{font-size:13px;color:var(--mut);display:block;margin-bottom:4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:6px;min-height:48px;background:var(--bg)}
+.chip{display:inline-flex;align-items:center;gap:2px;background:var(--sky);color:#fff;border-radius:7px;padding:2px 2px 2px 9px;font:600 18px "Barlow Condensed",sans-serif;letter-spacing:.04em}
+.chip button{background:none;border:0;color:#fff;font-size:18px;width:28px;height:28px;cursor:pointer;border-radius:6px}
+.chip button:hover{background:rgba(255,255,255,.2)}
+.chips input{border:0;background:transparent;flex:1 1 70px;width:70px;font-size:16px;padding:6px 4px;color:var(--ink);outline:0}
+.chips:focus-within{outline:2px solid var(--sky);outline-offset:1px}
+input[type=date],select{width:100%;font:16px "Noto Sans TC",sans-serif;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:46px}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:14px 18px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg)}
+.seg button{flex:1;border:0;background:none;color:var(--ink);font:500 15px "Noto Sans TC",sans-serif;min-height:44px;cursor:pointer;padding:0 6px;white-space:nowrap}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--sky);color:#fff}
+.step{display:flex;align-items:center;gap:6px}
+.step button{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:20px;cursor:pointer}
+.step output{min-width:2ch;text-align:center;font:600 22px "Barlow Condensed",sans-serif}
+.chk{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--ink);margin-top:8px}
+.chk input{width:20px;height:20px}
+.go{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;justify-content:space-between}
+.go small{color:var(--mut);font-size:14px}
+.btn{font:700 17px "Noto Sans TC",sans-serif;border:0;border-radius:12px;padding:0 26px;min-height:50px;background:var(--acc);color:#fff;cursor:pointer}
+.btn:disabled{opacity:.6;cursor:wait}
+.ghost{font:500 14px "Noto Sans TC",sans-serif;border:1px solid var(--line);background:none;color:var(--ink);border-radius:9px;min-height:36px;padding:0 10px;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.note{font-size:13px;color:var(--mut)}
+#msg{margin:0 0 14px;padding:12px 16px;border-radius:12px;background:var(--soft);display:none}
+#msg.show{display:block}
+/* ticket */
+.ticket{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,300px);background:var(--card);border-radius:22px;box-shadow:0 20px 50px -30px rgba(10,20,60,.5);overflow:hidden;position:relative}
+.main{padding:clamp(18px,3vw,32px)}
+.stub{padding:clamp(18px,3vw,32px);border-left:2px dashed var(--line);display:flex;flex-direction:column;justify-content:space-between;gap:14px;background:var(--soft);position:relative}
+.stub::before,.stub::after{content:"";position:absolute;left:-15px;width:28px;height:28px;border-radius:50%;background:var(--bg)}
+.stub::before{top:-14px}.stub::after{bottom:-14px}
+.tag{display:inline-block;font-size:13px;font-weight:700;padding:3px 10px;border-radius:6px;background:var(--acc);color:#fff}
+.tag.rt{background:var(--sky)}
+.leg{display:grid;grid-template-columns:5.2em minmax(0,1fr) auto minmax(0,1fr);gap:4px 14px;align-items:center;padding:16px 0;border-bottom:1px solid var(--line)}
+.leg:last-of-type{border-bottom:0}
+.leg .k{font-size:13px;color:var(--mut);font-weight:700}
+.code{font:700 clamp(40px,6vw,64px)/1 "Barlow Condensed",sans-serif;letter-spacing:.02em}
+.code small{display:block;font:500 15px "Noto Sans TC",sans-serif;color:var(--mut);margin-top:6px;letter-spacing:0;white-space:nowrap}
+.mid{text-align:center;color:var(--mut);font-size:13px;white-space:nowrap}
+.mid svg{display:block;width:100%;min-width:70px;height:22px}
+.leg .meta{grid-column:2/-1;font-size:14px;color:var(--mut)}
+.price{font:700 clamp(44px,6vw,64px)/1 "Barlow Condensed",sans-serif;color:var(--acc);white-space:nowrap}
+.price small{font-size:.45em;margin-right:4px}
+.stub .pp{font-size:15px}
+.stub .save{color:var(--ok);font-weight:700;font-size:15px}
+.book{display:grid;gap:8px}
+.book a{display:flex;align-items:center;justify-content:center;min-height:46px;border-radius:11px;background:var(--sky);color:#fff;text-decoration:none;font-weight:700;font-size:15px}
+.warn{font-size:13px;color:var(--mut);border-top:1px solid var(--line);padding-top:10px}
+h2{font-size:24px;line-height:1.2;margin:0 0 6px}
+.sub{color:var(--mut);margin:0 0 16px}
+/* table */
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:14px;overflow:hidden}
+th,td{padding:12px 14px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:500}
+td.n{text-align:right;white-space:nowrap}
+.rk{font:700 20px "Barlow Condensed",sans-serif;color:var(--mut)}
+.r1 .rk{color:var(--acc)}
+.rt-l{font:600 19px "Barlow Condensed",sans-serif;white-space:nowrap}
+.sm{font-size:13px;color:var(--mut)}
+.bar{height:6px;border-radius:3px;background:var(--line);margin-top:6px}
+.bar b{display:block;height:100%;border-radius:3px;background:var(--sky)}
+.r1 .bar b{background:var(--acc)}
+.big{font:700 22px "Barlow Condensed",sans-serif;white-space:nowrap}
+.links{display:grid;grid-template-columns:repeat(auto-fill,minmax(16em,1fr));gap:10px}
+.lk{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.lk a{color:var(--sky);font-weight:700;font-size:14px;white-space:nowrap}
+:root[data-theme=dark] .lk a{color:#8fb0ff}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .lk a{color:#8fb0ff}}
+.empty{background:var(--card);border-radius:16px;padding:28px;color:var(--mut)}
+@media(max-width:760px){.legs{grid-template-columns:minmax(0,1fr)}.ticket{grid-template-columns:minmax(0,1fr)}.stub{border-left:0;border-top:2px dashed var(--line)}.stub::before{left:-14px;top:-15px}.stub::after{left:auto;right:-14px;top:-15px;bottom:auto}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding:10px 12px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mut);text-align:left;flex:none}.leg{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}.leg .k{grid-column:1/-1}.leg .meta{grid-column:1/-1}}
+@media(prefers-reduced-motion:no-preference){.plane{animation:fly 2.4s ease-in-out infinite alternate}@keyframes fly{from{transform:translateX(-6px)}to{transform:translateX(6px)}}}
+</style>
+</head>
+<body>
+<header class="band top">
+<div class="wrap">
+  <div class="head">
+    <div>
+      <h1>機票組合查詢</h1>
+      <p>分別挑去程、回程機場，自動比較來回票與兩張單程的所有組合，找出含行李的最低總價。</p>
+    </div>
+    <span class="pill" id="st"><i></i><span id="stt">正在檢查 Kiwi.com 連線…</span></span>
+  </div>
+  <form id="f" autocomplete="off">
+    <div class="legs">
+      <fieldset><legend>去程</legend>
+        <div class="route">
+          <div><span class="lab">出發機場</span><div class="chips" data-k="outFrom"></div></div>
+          <span class="arrow">→</span>
+          <div><span class="lab">抵達機場</span><div class="chips" data-k="outTo"></div></div>
+        </div>
+        <div><label for="d1">出發日期</label><input type="date" id="d1"></div>
+      </fieldset>
+      <fieldset><legend>回程 <button type="button" class="ghost" id="swap">設為去程反向</button></legend>
+        <div class="route">
+          <div><span class="lab">出發機場</span><div class="chips" data-k="retFrom"></div></div>
+          <span class="arrow">→</span>
+          <div><span class="lab">抵達機場</span><div class="chips" data-k="retTo"></div></div>
+        </div>
+        <div><label for="d2">回程日期</label><input type="date" id="d2"></div>
+      </fieldset>
+    </div>
+    <div class="opts">
+      <div><span class="lab">託運行李（每人）</span><div class="seg" data-k="bags"><button type="button" data-v="0">不託運</button><button type="button" data-v="1">1 件</button><button type="button" data-v="2">2 件</button></div>
+        <label class="chk"><input type="checkbox" id="cabin"> 加購登機箱（廉航常需另付）</label></div>
+      <div><span class="lab">轉機</span><div class="seg" data-k="stops"><button type="button" data-v="0">只看直飛</button><button type="button" data-v="1">最多 1 次</button><button type="button" data-v="9">不限</button></div></div>
+      <div><span class="lab">人數</span><div class="step"><button type="button" data-p="adults" data-d="-1" aria-label="成人減一">−</button><output id="o-adults"></output><button type="button" data-p="adults" data-d="1" aria-label="成人加一">+</button><span class="sm">成人</span>
+        <button type="button" data-p="children" data-d="-1" aria-label="兒童減一">−</button><output id="o-children"></output><button type="button" data-p="children" data-d="1" aria-label="兒童加一">+</button><span class="sm">兒童</span></div></div>
+      <div><label for="flex">日期彈性</label><select id="flex"><option value="0">固定日期</option><option value="1">前後 1 天</option><option value="2">前後 2 天</option><option value="3">前後 3 天</option></select></div>
+      <div><label for="cur">幣別</label><select id="cur"><option>TWD</option><option>JPY</option><option>USD</option><option>HKD</option><option>KRW</option><option>EUR</option></select></div>
+    </div>
+    <div class="go"><small id="plan"></small><button class="btn" id="run" type="submit">搜尋最佳組合</button></div>
+  </form>
+  <datalist id="aps"></datalist>
+</div>
+</header>
+
+<main>
+<section class="band"><div class="wrap">
+  <p id="msg" role="status"></p>
+  <div id="best"></div>
+</div></section>
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>所有組合比較</h2>
+  <p class="sub" id="cmpsub">依總價排序，含你選的行李。</p>
+  <div id="cmp"></div>
+</div></section>
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>到其他網站核對</h2>
+  <p class="sub">每段單程都附上 Google Flights 與 Skyscanner 的查詢連結，方便對照航空公司官網價。</p>
+  <div class="links" id="links"></div>
+  <p class="note" style="margin-top:20px">票價來自 Kiwi.com，價格含你選擇的行李件數，實際以訂票頁面為準。兩張單程分開訂時，前一段延誤不會保障後一段。</p>
+</div></section>
+</main>
+
+<script>
+{
+const AP=[["TPE","台北 桃園"],["TSA","台北 松山"],["KHH","高雄"],["RMQ","台中"],["TNN","台南"],["KIX","大阪 關西"],["UKB","神戶"],["NRT","東京 成田"],["HND","東京 羽田"],["NGO","名古屋 中部"],["FUK","福岡"],["CTS","札幌 新千歲"],["OKA","沖繩 那霸"],["SDJ","仙台"],["HIJ","廣島"],["KMQ","小松"],["KOJ","鹿兒島"],["ICN","首爾 仁川"],["GMP","首爾 金浦"],["PUS","釜山"],["CJU","濟州"],["HKG","香港"],["MFM","澳門"],["BKK","曼谷 素萬那普"],["DMK","曼谷 廊曼"],["SIN","新加坡"],["MNL","馬尼拉"],["SGN","胡志明市"],["HAN","河內"],["DAD","峴港"],["KUL","吉隆坡"],["CEB","宿霧"]];
+const NAME=Object.fromEntries(AP);
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const iso=d=>d.toISOString().slice(0,10);
+const plus=n=>{const d=new Date();d.setDate(d.getDate()+n);return iso(d)};
+const DEF={outFrom:["TPE"],outTo:["KIX"],retFrom:["KIX"],retTo:["TPE","KHH"],d1:plus(21),d2:plus(25),bags:1,cabin:false,stops:1,adults:1,children:0,flex:0,cur:"TWD"};
+let S;
+try{S=Object.assign({},DEF,JSON.parse(localStorage.getItem("flightCombo")||"{}"))}catch(e){S={...DEF}}
+if(S.d1<iso(new Date()))S.d1=DEF.d1;if(S.d2<S.d1)S.d2=DEF.d2;
+const save=()=>{try{localStorage.setItem("flightCombo",JSON.stringify(S))}catch(e){}};
+$("#aps").innerHTML=AP.map(([c,n])=>`<option value="${c}">${n}</option>`).join("");
+
+function chips(){
+  document.querySelectorAll(".chips").forEach(box=>{
+    const k=box.dataset.k;
+    box.innerHTML=S[k].map((c,i)=>`<span class="chip" title="${esc(NAME[c]||c)}">${esc(c)}<button type="button" data-i="${i}" aria-label="移除 ${esc(c)}">×</button></span>`).join("")+`<input list="aps" placeholder="${S[k].length?"＋":"輸入代碼，如 KIX"}" aria-label="加入機場" id="in-${k}">`;
+  });
+}
+function addCode(k,raw){
+  const m=String(raw).toUpperCase().match(/[A-Z]{3}/);if(!m)return false;
+  if(!S[k].includes(m[0])&&S[k].length<4)S[k].push(m[0]);
+  refresh();setTimeout(()=>$("#in-"+k)?.focus(),0);return true;
+}
+document.addEventListener("click",e=>{
+  const b=e.target.closest(".chip button");
+  if(b){const k=b.closest(".chips").dataset.k;S[k].splice(+b.dataset.i,1);refresh();return}
+  const sb=e.target.closest(".seg button");
+  if(sb){S[sb.parentNode.dataset.k]=+sb.dataset.v;refresh();return}
+  const st=e.target.closest(".step button");
+  if(st){const p=st.dataset.p,min=p==="adults"?1:0;S[p]=Math.max(min,Math.min(6,S[p]+ +st.dataset.d));refresh()}
+});
+document.addEventListener("keydown",e=>{
+  const i=e.target.closest(".chips input");if(!i)return;
+  if(e.key==="Enter"||e.key===","||e.key===" "){e.preventDefault();if(addCode(i.parentNode.dataset.k,i.value))i.value=""}
+  if(e.key==="Backspace"&&!i.value){const k=i.parentNode.dataset.k;S[k].pop();refresh();setTimeout(()=>$("#in-"+k)?.focus(),0)}
+});
+document.addEventListener("input",e=>{
+  const i=e.target.closest(".chips input");
+  if(i&&NAME[i.value.toUpperCase()]){addCode(i.parentNode.dataset.k,i.value)}
+});
+document.addEventListener("focusout",e=>{const i=e.target.closest?.(".chips input");if(i&&i.value.trim().length>=3){addCode(i.parentNode.dataset.k,i.value)}});
+$("#swap").onclick=()=>{S.retFrom=[...S.outTo];S.retTo=[...S.outFrom];refresh()};
+$("#d1").onchange=e=>{S.d1=e.target.value;if(S.d2<S.d1)S.d2=S.d1;refresh()};
+$("#d2").onchange=e=>{S.d2=e.target.value;refresh()};
+$("#flex").onchange=e=>{S.flex=+e.target.value;refresh()};
+$("#cur").onchange=e=>{S.cur=e.target.value;refresh()};
+$("#cabin").onchange=e=>{S.cabin=e.target.checked;refresh()};
+
+function jobs(){
+  const J=[];
+  for(const o of S.outFrom)for(const d of S.outTo)J.push({kind:"out",from:o,to:d});
+  for(const o of S.retFrom)for(const d of S.retTo)J.push({kind:"ret",from:o,to:d});
+  for(const o of S.outFrom)for(const d of S.outTo)if(S.retFrom.includes(d)&&S.retTo.includes(o))J.push({kind:"rt",from:o,to:d});
+  return J;
+}
+function refresh(){
+  chips();
+  $("#d1").value=S.d1;$("#d2").value=S.d2;$("#d1").min=iso(new Date());$("#d2").min=S.d1;
+  $("#flex").value=S.flex;$("#cur").value=S.cur;$("#cabin").checked=S.cabin;
+  document.querySelectorAll(".seg").forEach(g=>g.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.v===S[g.dataset.k])));
+  $("#o-adults").textContent=S.adults;$("#o-children").textContent=S.children;
+  const J=jobs(),ow=J.filter(j=>j.kind!=="rt").length,rt=J.length-ow;
+  $("#plan").textContent=J.length?`將查詢 ${ow} 段單程${rt?`、${rt} 組來回票`:""}，共 ${J.length} 次`:"請先選好四個欄位的機場";
+  links();save();
+}
+const dmy=s=>s.split("-").reverse().join("/");
+function input(j){
+  const pax=S.adults+S.children,hb=Array(S.adults).fill(S.bags),cb=Array(S.adults).fill(S.cabin?1:0);
+  const x={flyFrom:j.from,flyTo:j.to,departureDate:dmy(j.kind==="ret"?S.d2:S.d1),departureDateFlexDays:S.flex,adults:S.adults,children:S.children,currency:S.cur,sort:"price",adults_hold_bags:hb,adults_hand_bags:cb};
+  if(S.children){x.children_hold_bags=Array(S.children).fill(S.bags);x.children_hand_bags=Array(S.children).fill(S.cabin?1:0)}
+  if(S.stops<9)x.max_sector_stopovers=S.stops;
+  if(j.kind==="rt"){x.returnDate=dmy(S.d2);x.returnDateFlexDays=S.flex}
+  return x;
+}
+function leg(L){
+  if(!L)return null;const sg=L.segments||[];
+  return{from:L.from||sg[0]?.from||"",to:L.to||sg[sg.length-1]?.to||"",dep:L.departureTime||sg[0]?.departureTime||"",arr:L.arrivalTime||sg[sg.length-1]?.arrivalTime||"",stops:L.stops??Math.max(0,sg.length-1),dur:L.durationSeconds||0,
+    air:[...new Set(sg.map(s=>s.carrierName||s.carrier).filter(Boolean))].join("、"),fl:sg.map(s=>(s.carrier||"")+(s.flightNumber||"")).filter(Boolean).join(" / ")};
+}
+function norm(p,kind){
+  if(typeof p==="string"){try{p=JSON.parse(p)}catch(e){throw{code:"tool_error",message:p.slice(0,200)}}}
+  if(p?.error)throw{code:"tool_error",message:String(p.error)};
+  return(p?.itineraries||[]).filter(it=>typeof it.price==="number").map(it=>({kind,id:it.id||Math.random(),price:it.price,url:/^https:\/\//.test(it.bookingUrl||"")?it.bookingUrl:"",bag:it.baggage||null,out:leg(it.outbound),ret:leg(it.inbound)}));
+}
+const ms=s=>{const t=Date.parse(s);return isNaN(t)?null:t};
+function combine(R){
+  const by=k=>R.filter(r=>r.kind===k).sort((a,b)=>a.price-b.price);
+  const outs=by("out").slice(0,8),rets=by("ret").slice(0,8),rts=by("rt").slice(0,8),C=[];
+  for(const o of outs)for(const r of rets){const a=ms(o.out?.arr),d=ms(r.out?.dep);if(a&&d&&d<a+3*36e5)continue;
+    C.push({type:"two",price:o.price+r.price,out:o.out,ret:r.out,urls:[o.url,r.url],bag:o.bag})}
+  for(const t of rts)C.push({type:"rt",price:t.price,out:t.out,ret:t.ret,urls:[t.url],bag:t.bag});
+  return{C:C.sort((a,b)=>a.price-b.price).slice(0,12),rtMin:rts[0]?.price??null};
+}
+const fmt=n=>Math.round(n).toLocaleString("zh-TW");
+const sym=c=>({TWD:"NT$",JPY:"¥",USD:"US$",HKD:"HK$",KRW:"₩",EUR:"€"}[c]||c+" ");
+const tm=s=>{const m=String(s||"").match(/(\d{4})-(\d\d)-(\d\d)[T ](\d\d):(\d\d)/);return m?{d:`${+m[2]}/${+m[3]}`,t:`${m[4]}:${m[5]}`}:{d:"",t:esc(s)}};
+const hm=s=>s?`${Math.floor(s/3600)} 小時 ${Math.round(s%3600/60)} 分`:"";
+const stopTxt=n=>n?`轉機 ${n} 次`:"直飛";
+const plane=`<svg viewBox="0 0 120 22" preserveAspectRatio="none" aria-hidden="true"><line x1="2" y1="11" x2="118" y2="11" stroke="currentColor" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/></svg><svg viewBox="0 0 24 24" width="22" height="22" class="plane" style="margin:-22px auto 0;position:relative;fill:var(--acc)"><path d="M21 15.5v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V8.5l-8 5v2l8-2.5V18l-2 1.5V21l3.5-1 3.5 1v-1.5L13 18v-5z" transform="rotate(90 12 12)"/></svg>`;
+function legRow(k,L,date){
+  const a=tm(L.dep),b=tm(L.arr);
+  return`<div class="leg"><span class="k">${k}<br>${esc(a.d||date)}</span>
+    <div class="code">${esc(L.from)}<small>${esc(NAME[L.from]||"")} ${a.t}</small></div>
+    <div class="mid">${plane}${esc(stopTxt(L.stops))}</div>
+    <div class="code" style="text-align:right">${esc(L.to)}<small>${b.t} ${esc(NAME[L.to]||"")}</small></div>
+    <div class="meta">${esc(L.air)}${L.fl?` · ${esc(L.fl)}`:""}${L.dur?` · ${hm(L.dur)}`:""}</div></div>`;
+}
+function bagTxt(b){
+  const c=b?b.checkedBag:S.bags*(S.adults+S.children),h=b?b.cabinBag:(S.cabin?S.adults+S.children:0);
+  return`含托運 ${c} 件${h?`、登機箱 ${h} 件`:""}${b&&b.personalItem?`、隨身包 ${b.personalItem} 件`:""}`;
+}
+function render(res,sample){
+  const {C,rtMin}=res,cur=S.cur,pax=S.adults+S.children;
+  if(!C.length){$("#best").innerHTML=`<div class="empty">這組條件找不到航班。試試放寬轉機次數、加上日期彈性，或多選幾個機場。</div>`;$("#cmp").innerHTML="";return}
+  const b=C[0],save=b.type==="two"&&rtMin!=null&&rtMin>b.price?rtMin-b.price:0;
+  const btn=b.type==="rt"?(b.urls[0]?`<a href="${esc(b.urls[0])}" target="_blank" rel="noopener">前往 Kiwi.com 訂來回票</a>`:"")
+    :[["訂去程",b.urls[0]],["訂回程",b.urls[1]]].filter(x=>x[1]).map(([t,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${t}</a>`).join("");
+  $("#best").innerHTML=`<article class="ticket"><div class="main">
+    <span class="tag ${b.type==="rt"?"rt":""}">${b.type==="rt"?"來回票最划算":"兩張單程組合最划算"}</span>${sample?' <span class="sm">　範例資料，搜尋後換成即時票價</span>':""}
+    ${legRow("去程",b.out,S.d1)}${legRow("回程",b.ret,S.d2)}</div>
+    <aside class="stub"><div><div class="sm">最低總價 · ${pax} 人</div><div class="price"><small>${esc(sym(cur))}</small>${fmt(b.price)}</div>
+      <div class="pp">每人約 ${esc(sym(cur))}${fmt(b.price/pax)}</div><div class="sm" style="margin-top:6px">${esc(bagTxt(b.bag))}</div>
+      ${save?`<div class="save" style="margin-top:8px">比最便宜的來回票省 ${esc(sym(cur))}${fmt(save)}</div>`:""}</div>
+      <div class="book">${btn}</div>
+      ${b.type==="two"?`<div class="warn">兩段需分開訂票，去程延誤時回程不受保障。</div>`:""}</aside></article>`;
+  const max=C[C.length-1].price;
+  $("#cmpsub").textContent=`前 ${C.length} 名，依總價排序，已含${S.bags?`每人 ${S.bags} 件托運`:"不託運"}${S.cabin?"與登機箱":""}。`;
+  const cell=L=>{const a=tm(L.dep),z=tm(L.arr);return`<span class="rt-l">${esc(L.from)} → ${esc(L.to)}</span><br><span class="sm">${esc(a.d)} ${a.t}–${z.t} · ${esc(stopTxt(L.stops))}<br>${esc(L.air)}</span>`};
+  $("#cmp").innerHTML=`<div class="scroll"><table class="stack"><thead><tr><th>#</th><th>方式</th><th>去程</th><th>回程</th><th style="text-align:right">總價</th></tr></thead><tbody>${
+    C.map((c,i)=>`<tr class="${i?"":"r1"}"><td data-l="排名" class="rk">${i+1}</td><td data-l="方式">${c.type==="rt"?"來回票":"兩張單程"}</td><td data-l="去程">${cell(c.out)}</td><td data-l="回程">${cell(c.ret)}</td>
+      <td data-l="總價" class="n"><span class="big">${esc(sym(cur))}${fmt(c.price)}</span>${i?`<div class="sm">+${fmt(c.price-b.price)}</div>`:""}<div class="bar"><b style="width:${Math.max(8,c.price/max*100)}%"></b></div></td></tr>`).join("")}</tbody></table></div>`;
+}
+function links(){
+  const L=[];const ymd=s=>s.slice(2).replace(/-/g,"");
+  for(const o of S.outFrom)for(const d of S.outTo)L.push(["去程",o,d,S.d1]);
+  for(const o of S.retFrom)for(const d of S.retTo)L.push(["回程",o,d,S.d2]);
+  $("#links").innerHTML=L.map(([k,o,d,dt])=>`<div class="lk"><div><span class="sm">${k} ${dt.slice(5).replace("-","/")}</span><br><b class="rt-l">${o} → ${d}</b></div><div style="text-align:right">
+    <a href="https://www.google.com/travel/flights?q=${encodeURIComponent(`Flights from ${o} to ${d} on ${dt} one way ${S.adults} adults`)}" target="_blank" rel="noopener">Google Flights</a><br>
+    <a href="https://www.skyscanner.com.tw/transport/flights/${o.toLowerCase()}/${d.toLowerCase()}/${ymd(dt)}/?adultsv2=${S.adults}&rtn=0" target="_blank" rel="noopener">Skyscanner</a></div></div>`).join("");
+}
+function sample(){
+  const T=(d,h)=>`${d}T${h}:00`,L=(f,t,d,a,b,air,fl,s=0,du=9600)=>({from:f,to:t,dep:T(d,a),arr:T(d,b),stops:s,dur:du,air,fl});
+  const R=[
+    {kind:"out",price:4960,url:"",out:L("TPE","KIX",S.d1,"06:35","10:15","台灣虎航","IT210")},
+    {kind:"out",price:5480,url:"",out:L("TPE","KIX",S.d1,"01:55","05:50","樂桃航空","MM030",0,10500)},
+    {kind:"out",price:8900,url:"",out:L("TPE","KIX",S.d1,"08:50","12:25","長榮航空","BR132")},
+    {kind:"ret",price:4380,url:"",out:L("KIX","KHH",S.d2,"16:40","19:05","樂桃航空","MM031",0,11700)},
+    {kind:"ret",price:4720,url:"",out:L("KIX","TPE",S.d2,"11:20","13:20","台灣虎航","IT211",0,10800)},
+    {kind:"ret",price:8650,url:"",out:L("KIX","TPE",S.d2,"13:30","15:30","長榮航空","BR131",0,10800)},
+    {kind:"rt",price:10380,url:"",out:L("TPE","KIX",S.d1,"06:35","10:15","台灣虎航","IT210"),ret:L("KIX","TPE",S.d2,"11:20","13:20","台灣虎航","IT211",0,10800)},
+    {kind:"rt",price:15800,url:"",out:L("TPE","KIX",S.d1,"08:50","12:25","長榮航空","BR132"),ret:L("KIX","TPE",S.d2,"13:30","15:30","長榮航空","BR131",0,10800)}];
+  render(combine(R),true);
+}
+function say(t){const m=$("#msg");m.textContent=t;m.classList.toggle("show",!!t)}
+const why={server_not_connected:"還沒加入 Kiwi.com 連接器：請到 claude.ai 設定 → 連接器加入 Kiwi.com，再回來搜尋。",needs_reauth:"Kiwi.com 連接器需要重新連線：請到 claude.ai 設定 → 連接器重新連線。",not_in_manifest:"這個頁面沒有被允許使用 Kiwi.com，請重新整理後在詢問時選擇允許。",approval_required:"需要你同意這個頁面使用 Kiwi.com，請再按一次搜尋並允許。",blocked_by_policy:"組織政策封鎖了 Kiwi.com 連接器。",selection_required:"你有多個 Kiwi.com 連接器，請在 claude.ai 跳出的視窗選擇一個。"};
+let mcp=null,mode=window.claude?.use?"wait":"direct";
+async function direct(x){
+  const r=await fetch("https://mcp.kiwi.com/",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json, text/event-stream"},
+    body:JSON.stringify({jsonrpc:"2.0",id:Date.now(),method:"tools/call",params:{name:"search-flight",arguments:x}}),signal:AbortSignal.timeout?.(100000)});
+  if(!r.ok)throw{code:"http",message:"Kiwi.com 回應 HTTP "+r.status,retryable:r.status>=500||r.status===429};
+  const t=await r.text();let m=null;
+  if(t.trim().startsWith("{")){try{m=JSON.parse(t)}catch(e){}}
+  else for(const ln of t.split(/\r?\n/))if(ln.startsWith("data:")){try{const d=JSON.parse(ln.slice(5));if(d.result||d.error)m=d}catch(e){}}
+  if(!m)throw{code:"parse",message:"無法解析 Kiwi.com 回應",retryable:true};
+  if(m.error)throw{code:"tool_error",message:m.error.message||"查詢失敗"};
+  if(m.result.isError)throw{code:"tool_error",message:m.result.content?.[0]?.text||"查詢失敗"};
+  return m.result.structuredContent??m.result.content?.[0]?.text;
+}
+async function call(j,retry=true){
+  try{
+    if(mode==="mcp"){const r=await mcp.callTool("Kiwi.com","search-flight",input(j),{signal:AbortSignal.timeout?.(100000)});return norm(r.payload,j.kind)}
+    return norm(await direct(input(j)),j.kind);
+  }catch(e){if(retry&&e?.retryable){await new Promise(r=>setTimeout(r,(e.retryAfterMs||1500)+Math.random()*800));return call(j,false)}throw e}
+}
+$("#f").onsubmit=async ev=>{
+  ev.preventDefault();
+  const J=jobs();
+  if(!S.outFrom.length||!S.outTo.length||!S.retFrom.length||!S.retTo.length){say("四個機場欄位都至少要選一個機場。");return}
+  if(J.length>24){say(`目前組合會查詢 ${J.length} 次，請減少機場數量（上限 24 次）。`);return}
+  if(mode==="wait"){say("正在連線 Kiwi.com，請稍候幾秒再按一次。");return}
+  if(mode==="none"){say("這個檢視無法使用 Kiwi.com 連接器，請在 claude.ai 開啟此頁面。目前可先用下方連結手動比價。");return}
+  const btn=$("#run");btn.disabled=true;let done=0,R=[],errs=[];
+  say(`查詢中 0/${J.length}…`);
+  const q=[...J];
+  const worker=async()=>{while(q.length){const j=q.shift();try{R.push(...await call(j))}catch(e){errs.push({j,e})}done++;say(`查詢中 ${done}/${J.length}…`)}};
+  await Promise.all([worker(),worker(),worker()]);
+  btn.disabled=false;
+  const hard=errs.find(x=>why[x.e?.code]);
+  if(hard&&!R.length){say(why[hard.e.code]);return}
+  if(!R.length){say(errs.length?`查詢失敗：${errs[0].e?.message||errs[0].e?.code||"未知錯誤"}。可稍後再試。`:"沒有找到符合條件的航班。");render({C:[],rtMin:null});return}
+  render(combine(R),false);
+  const fails=errs.map(x=>`${x.j.from}→${x.j.to}`).join("、");
+  say(`已更新 ${new Date().toLocaleTimeString("zh-TW",{hour:"2-digit",minute:"2-digit"})}，共找到 ${R.length} 個航班選項。${fails?`以下查詢失敗或無航班：${fails}。`:""}`);
+};
+refresh();sample();
+(async()=>{
+  const st=$("#st"),t=$("#stt");
+  if(mode==="direct"){st.classList.add("on");t.textContent="Kiwi.com 即時票價已就緒";return}
+  try{mcp=await window.claude.use("mcp")}catch(e){mcp=null}
+  mode=mcp?"mcp":"none";
+  if(!mcp){st.classList.add("off");t.textContent="此檢視無法連 Kiwi.com，顯示範例";return}
+  try{const l=await mcp.listTools("Kiwi.com");const s=l.servers.find(x=>x.server==="Kiwi.com");
+    if(!s||!s.tools.length){st.classList.add("off");t.textContent="尚未加入 Kiwi.com 連接器"}
+    else if(s.authStatus==="needs_reauth"){st.classList.add("off");t.textContent="Kiwi.com 需要重新連線"}
+    else{st.classList.add("on");t.textContent="Kiwi.com 即時票價已就緒"}}
+  catch(e){t.textContent="Kiwi.com 狀態未知，可直接搜尋"}
+})();
+}
+</script>
+</body>
+</html>
