@@ -273,7 +273,7 @@ function input(j){
 function leg(L){
   if(!L)return null;const sg=L.segments||[];
   return{from:L.from||sg[0]?.from||"",to:L.to||sg[sg.length-1]?.to||"",dep:L.departureTime||sg[0]?.departureTime||"",arr:L.arrivalTime||sg[sg.length-1]?.arrivalTime||"",stops:L.stops??Math.max(0,sg.length-1),dur:L.durationSeconds||0,
-    air:[...new Set(sg.map(s=>s.carrierName||s.carrier).filter(Boolean))].join("、"),fl:sg.map(s=>(s.carrier||"")+(s.flightNumber||"")).filter(Boolean).join(" / ")};
+    air:[...new Set(sg.map(s=>s.carrierName||s.carrier).filter(Boolean))].join("、"),fl:sg.map(s=>{const f=String(s.flightNumber||""),c=String(s.carrier||"");return f&&c&&!f.startsWith(c)?c+f:f||c}).filter(Boolean).join(" / ")};
 }
 function norm(p,kind){
   if(typeof p==="string"){try{p=JSON.parse(p)}catch(e){throw{code:"tool_error",message:p.slice(0,200)}}}
@@ -295,6 +295,7 @@ function combine(R){
 const fmt=n=>Math.round(n).toLocaleString("zh-TW");
 const sym=c=>({TWD:"NT$",JPY:"¥",USD:"US$",HKD:"HK$",KRW:"₩",EUR:"€"}[c]||c+" ");
 const tm=s=>{const m=String(s||"").match(/(\d{4})-(\d\d)-(\d\d)[T ](\d\d):(\d\d)/);return m?{d:`${+m[2]}/${+m[3]}`,t:`${m[4]}:${m[5]}`}:{d:"",t:esc(s)}};
+const pd=L=>{const d=Math.round((Date.parse(String(L.arr).slice(0,10))-Date.parse(String(L.dep).slice(0,10)))/864e5);return d>0?` +${d}天`:""};
 const hm=s=>s?`${Math.floor(s/3600)} 小時 ${Math.round(s%3600/60)} 分`:"";
 const stopTxt=n=>n?`轉機 ${n} 次`:"直飛";
 const plane=`<svg viewBox="0 0 120 22" preserveAspectRatio="none" aria-hidden="true"><line x1="2" y1="11" x2="118" y2="11" stroke="currentColor" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/></svg><svg viewBox="0 0 24 24" width="22" height="22" class="plane" style="margin:-22px auto 0;position:relative;fill:var(--acc)"><path d="M21 15.5v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V8.5l-8 5v2l8-2.5V18l-2 1.5V21l3.5-1 3.5 1v-1.5L13 18v-5z" transform="rotate(90 12 12)"/></svg>`;
@@ -303,7 +304,7 @@ function legRow(k,L,date){
   return`<div class="leg"><span class="k">${k}<br>${esc(a.d||date)}</span>
     <div class="code">${esc(L.from)}<small>${esc(NAME[L.from]||"")} ${a.t}</small></div>
     <div class="mid">${plane}${esc(stopTxt(L.stops))}</div>
-    <div class="code" style="text-align:right">${esc(L.to)}<small>${b.t} ${esc(NAME[L.to]||"")}</small></div>
+    <div class="code" style="text-align:right">${esc(L.to)}<small>${b.t}${pd(L)} ${esc(NAME[L.to]||"")}</small></div>
     <div class="meta">${esc(L.air)}${L.fl?` · ${esc(L.fl)}`:""}${L.dur?` · ${hm(L.dur)}`:""}</div></div>`;
 }
 function bagTxt(b){
@@ -326,7 +327,7 @@ function render(res,sample){
       ${b.type==="two"?`<div class="warn">兩段需分開訂票，去程延誤時回程不受保障。</div>`:""}</aside></article>`;
   const max=C[C.length-1].price;
   $("#cmpsub").textContent=`前 ${C.length} 名，依總價排序，已含${S.bags?`每人 ${S.bags} 件托運`:"不託運"}${S.cabin?"與登機箱":""}。`;
-  const cell=L=>{const a=tm(L.dep),z=tm(L.arr);return`<span class="rt-l">${esc(L.from)} → ${esc(L.to)}</span><br><span class="sm">${esc(a.d)} ${a.t}–${z.t} · ${esc(stopTxt(L.stops))}<br>${esc(L.air)}</span>`};
+  const cell=L=>{const a=tm(L.dep),z=tm(L.arr);return`<span class="rt-l">${esc(L.from)} → ${esc(L.to)}</span><br><span class="sm">${esc(a.d)} ${a.t}–${z.t}${pd(L)} · ${esc(stopTxt(L.stops))}<br>${esc(L.air)}</span>`};
   $("#cmp").innerHTML=`<div class="scroll"><table class="stack"><thead><tr><th>#</th><th>方式</th><th>去程</th><th>回程</th><th style="text-align:right">總價</th></tr></thead><tbody>${
     C.map((c,i)=>`<tr class="${i?"":"r1"}"><td data-l="排名" class="rk">${i+1}</td><td data-l="方式">${c.type==="rt"?"來回票":"兩張單程"}</td><td data-l="去程">${cell(c.out)}</td><td data-l="回程">${cell(c.ret)}</td>
       <td data-l="總價" class="n"><span class="big">${esc(sym(cur))}${fmt(c.price)}</span>${i?`<div class="sm">+${fmt(c.price-b.price)}</div>`:""}<div class="bar"><b style="width:${Math.max(8,c.price/max*100)}%"></b></div></td></tr>`).join("")}</tbody></table></div>`;
